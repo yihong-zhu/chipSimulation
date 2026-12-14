@@ -1,0 +1,8 @@
+#pragma once
+#include <Eigen/Dense>
+
+double thermalEnergy(const Eigen::MatrixXd& u);
+
+bool converged(const Eigen::MatrixXd& u, double u_inf, double dev0, double reltol = 1e-4);
+
+bool checkBoundaryConditions(const Eigen::MatrixXd& u);
