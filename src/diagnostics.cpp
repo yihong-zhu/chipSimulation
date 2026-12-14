@@ -1,5 +1,6 @@
 #include <Eigen/Dense>
 #include "diagnostics.h"
+#include "params.h"
 #include <iostream>
 #include <cmath>
 
@@ -15,6 +16,24 @@ double thermalEnergy(const Eigen::MatrixXd& u) {
         }
     }
     return sum;
+}
+
+double thermalEnergy(const double* u) {
+    double sum = 0.0;
+    for (int j = 1; j < ny - 1; j++) {
+        for (int i = 1; i < nx - 1; i++) {
+            sum += u[i + j * nx];
+        }
+    }
+    return sum;
+}
+
+double maxDeviation(const double* u, double u_inf) {
+    double m = 0.0;
+    for (int j = 1; j < ny - 1; j++)
+        for (int i = 1; i < nx - 1; i++) 
+            m = std::max(m, std::abs(u[i + j * nx] - u_inf));
+    return m;
 }
 
 bool converged(const Eigen::MatrixXd& u, double u_inf, double dev0, double reltol) {
