@@ -6,8 +6,8 @@ constexpr double alpha300 = 8.8e-5;
 
 constexpr double L = 1.0; // length of domain
 constexpr double H = 0.1; // height of domain
-constexpr int nx = 252; // number of grid points in x direction
-constexpr int ny = 27; // number of grid points in y direction
+constexpr int nx = 1002; // number of grid points in x direction
+constexpr int ny = 102; // number of grid points in y direction
 constexpr double dx = L/(nx-2); // grid spacing in x direction
 constexpr double dy = H/(ny-2); // grid spacing in y direction
 

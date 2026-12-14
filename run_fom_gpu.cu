@@ -13,10 +13,10 @@
 #include "diagnostics.h"
 #include "IoData.h"
 
-#define SAVESNAPSHOT false
+#define SAVESNAPSHOT true
 
 int main(){
-    int maxSteps = 38573; // maximum number of time steps
+    int maxSteps = 614946; // maximum number of time steps
 
     double rx = dt / (dx * dx);
     double ry = dt / (dy * dy);
