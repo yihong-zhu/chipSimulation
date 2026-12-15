@@ -215,7 +215,8 @@ $$\min_{\xi}\ \lVert\xi\rVert_0 \quad \text{s.t.} \quad \lVert C\xi - b\rVert_2 
 
 This problem is NP-hard. In practice it is solved approximately with a sparse non-negative least-squares (NNLS) solver: a Lawson–Hanson active-set method that adds cells greedily and stops as soon as the tolerance $$\varepsilon$$ is met.
 
-The nnls solver is obtained from [eigen3-nnls](https://github.com/hmatuschek/eigen3-nnls/blob/master/src/nnls.h), and slightly modified to allow for a tolerance parameter. The solver is called from `trainECSW()` in `ecsw.h`.
+The NNLS solver is adapted from [eigen3-nnls](https://github.com/hmatuschek/eigen3-nnls/blob/master/src/nnls.h) and called from trainECSW() in ecsw.cpp.
+It is modified in two ways. First, it stops once the relative residual $$\lVert C\xi - b\rVert_2 \le \varepsilon \lVert b\rVert_2$$ is reached. Second, it no longer forms $$C^\top C$$ ($$N\times N$$). The gradient is evaluated as $$C^\top(b - C\xi)$$, two matrix-vector products costing $$\mathcal O(r n_sN)$$ per iteration. $$C$$ is no longer copied, and the QR factors of the passive columns are stored in an $$r n_s \times \min(r n_s, N)$$ array instead of $$r n_s\times N$$. Storage is therefore a single copy of $$C$$, instead of $$\mathcal O(N^2)$$ plus two extra copies of $$C$$. The passive-set least-squares problems are still solved by Householder QR, so accuracy is unchanged.
 
 #### Online evaluation
 To evaluate $$R_e$$ at a sampled cell, we also need its four neighbors, because the face diffusivities $$\alpha_{i\pm\frac12,j}$$ and $$\alpha_{i,j\pm\frac12}$$ depend on them. The *reduced mesh* is therefore the set of sampled cells plus their stencil neighbors. Let $$V_s$$ and $$u_{\mathrm{ref},s}$$ be the rows of $$V$$ and $$u_\mathrm{ref}$$ on this reduced mesh. Each time step then consists of three operations:

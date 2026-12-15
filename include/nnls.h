@@ -90,15 +90,15 @@ public:
    *        Namely, convergence when \|b-Ax\|_2 <= resTol * \|b\|_2 */
   NNLS(const MatrixType &A, int max_iter=-1, Scalar eps=1e-10, Scalar resTol=0)
     : _max_iter(max_iter), _num_ls(0), _epsilon(eps), _resTol(resTol), 
-      _A(A), _AtA(_A.cols(), _A.cols()),
+      _A(A),
       _x(_A.cols()), _w(_A.cols()), _y(_A.cols()),
-      _P(_A.cols()), _QR(_A.rows(), _A.cols()), _qrCoeffs(_A.cols()), _tempVector(_A.cols())
+      _P(_A.cols()), _QR(_A.rows(), std::min(_A.rows(), _A.cols())), _qrCoeffs(std::min(_A.rows(), _A.cols())), _tempVector(_A.cols())
   {
     // Ensure Scalar type is real.
     EIGEN_STATIC_ASSERT(!NumTraits<Scalar>::IsComplex, NUMERIC_TYPE_MUST_BE_REAL);
 
     // Precompute A^T*A
-    _AtA = A.transpose() * A;
+    // _AtA = A.transpose() * A;
   }
 
 
@@ -111,14 +111,6 @@ public:
   /** \brief Returns the solution if a problem was solved.
    * If not, an uninitialized vector may be returned. */
   inline const RowVectorType &x() const { return _x; }
-
-  /** \brief Returns the hat-matrix mapping \f$b\f$ to the coefficients \f$x\f$ as \f$x = H b\f$
-   * such that \f$x\f$ minimizes NNLS problem.
-   * Please note that in constrast to unconstrained LS, the hat matrix does not necessarily imply
-   * that \f$x_2 = Hb_2\f$ minimizes \left\Vert A x_2 - b_2\right\Vert_2\f$ if \f$x_1 = Hb_2\f$
-   * minimizes \left\Vert A x_2 - b_2\right\Vert_2\f$. This means, that the hat matrix does not
-   * solve the NNLS problem generally for some specific system matrix \f$A\f$. */
-  void hat(HatMatrixType &H) const;
 
   /** \brief Returns the number of LS problems needed to be solved to converge. */
   inline size_t numLS() const { return _num_ls; }
@@ -188,9 +180,9 @@ protected:
   void _solveLS_P(const ColVectorType &b);
 
   /** Updates the gradient \c _w using the current partial solution \c _x. */
-  void _updateGradient() {
-    // w <- A^T b - A^TA x
-    _w = _Atb - _AtA*_x;
+  void _updateGradient(const ColVectorType& res) {
+    // w <- A^T (b-Ax) = A^T r
+    _w = _A.transpose() * res;
 #ifdef EIGEN3_NNLS_DEBUG
     std::cerr << "NNLS(): Gradient at (" << _x.transpose()
               << ") = (" << _w.transpose() << ")" << std::endl;
@@ -211,17 +203,13 @@ protected:
   /** Relative tolerance for the residual with respect to \|b\|_2. Namely, convergence when \|b-Ax\|_2 <= resTol * \|b\|_2 */
   Scalar _resTol;
   /** The system matrix, a copy of the one given to the constructor. */
-  MatrixType _A;
-  /** Precomputed product \f$A^TA\f$. */
-  MatrixAtAType _AtA;
+  const MatrixType& _A;
   /** Will hold the solution. */
   RowVectorType _x;
   /** Will hold the current gradient. */
   RowVectorType _w;
   /** Will hold the partial solution. */
   RowVectorType _y;
-  /** Precomputed product \f$A^Tb\f$. */
-  RowVectorType _Atb;
   /** Holds the current permutation matrix, the first @c _Np columns form the set P and the rest
    * the set Z. */
   PermutationType _P;
@@ -322,17 +310,17 @@ bool NNLS<MatrixType>::solve(const ColVectorType &b, Heuristic heuristic)
   // active set Z.
   _P.setIdentity(); _Np = 0;
 
-  // Precompute A^T*b
-  _Atb = _A.transpose() * b;
-
   // OUTER LOOP
   while (true)
   {
+    //precompute res = b-Ax
+    ColVectorType res = b - _A * _x;
+
     // Update gradient _w
-    _updateGradient();
+    _updateGradient(res);
 
     // Farhat style convergence check: relative residual to \|b\|_2
-    if((b - _A * _x).norm() <= _resTol * b.norm()){
+    if(res.norm() <= _resTol * b.norm()){
         return true;
     }
 
@@ -391,25 +379,6 @@ bool NNLS<MatrixType>::solve(const ColVectorType &b, Heuristic heuristic)
     }
   }
 }
-
-
-template <typename MatrixType>
-void NNLS<MatrixType>::hat(HatMatrixType &H) const {
-  // After a call to solve(), the matrix _QR together with _qrCoeff holds the QR decomposition
-  // of A^P, the matrix A with its column permuted according to the permutation matrix _P.
-  // This means that the solution is actually given by Q R P x = b and the associated hat matrix
-  // is given by H = P^T R^{-1} Q^T.
-
-  /// @todo Avoid creation of complete Q matrix!!!
-  H.noalias() = QMatrixType(householderSequence(_QR, _qrCoeffs).transpose()).topRows(_A.cols());
-  _QR.topRightCorner(_A.cols(), _A.cols()).template triangularView<Upper>().solveInPlace(H);
-  H = _P * H;
-#ifdef EIGEN3_NNLS_DEBUG
-  std::cerr << "x: (" << _x.transpose() << ")" << std::endl;
-  std::cerr << "H^T * A * _x = (" << (H * _A * _x).transpose() << ")" << std::endl;
-#endif
-}
-
 
 template <typename MatrixType>
 void NNLS<MatrixType>::_addToP(Index idx)
