@@ -13,15 +13,15 @@
 #include "diagnostics.h"
 #include "IoData.h"
 
-#define SAVESNAPSHOT true
+#define SAVESNAPSHOT false
 
 int main(){
-    int maxSteps = 614946; // maximum number of time steps
+    printParams();
+    
+    int maxSteps = 38573; // maximum number of time steps
 
     double rx = dt / (dx * dx);
     double ry = dt / (dy * dy);
-
-    std::cout << "dt: " << dt << "\n";
 
     const int size = nx * ny;
     size_t bytes = size * sizeof(double);

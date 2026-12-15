@@ -34,12 +34,17 @@ void enforceInsulation(Eigen::MatrixXd& u) {
     }
 }
 
+// static double fluxDiv(const Eigen::MatrixXd& u, const Eigen::MatrixXd& alpha_matrix, int i, int j){
+//     double F_right  = faceFlux(u(i, j),   u(i+1, j), alpha_matrix(i, j),   alpha_matrix(i+1, j));
+//     double F_left   = faceFlux(u(i-1, j), u(i, j),   alpha_matrix(i-1, j), alpha_matrix(i, j));
+//     double F_top    = faceFlux(u(i, j),   u(i, j+1), alpha_matrix(i, j),   alpha_matrix(i, j+1));
+//     double F_bottom = faceFlux(u(i, j-1), u(i, j),   alpha_matrix(i, j-1), alpha_matrix(i, j));
+//     return (F_right - F_left) / (dx*dx) + (F_top - F_bottom) / (dy*dy);    
+// }
+
 static double fluxDiv(const Eigen::MatrixXd& u, const Eigen::MatrixXd& alpha_matrix, int i, int j){
-    double F_right  = faceFlux(u(i, j),   u(i+1, j), alpha_matrix(i, j),   alpha_matrix(i+1, j));
-    double F_left   = faceFlux(u(i-1, j), u(i, j),   alpha_matrix(i-1, j), alpha_matrix(i, j));
-    double F_top    = faceFlux(u(i, j),   u(i, j+1), alpha_matrix(i, j),   alpha_matrix(i, j+1));
-    double F_bottom = faceFlux(u(i, j-1), u(i, j),   alpha_matrix(i, j-1), alpha_matrix(i, j));
-    return (F_right - F_left) / (dx*dx) + (F_top - F_bottom) / (dy*dy);    
+    return cellFluxDiv(u(i, j), u(i-1, j), u(i+1, j), u(i, j+1), u(i, j-1),
+                       alpha_matrix(i, j), alpha_matrix(i-1, j), alpha_matrix(i+1, j), alpha_matrix(i, j+1), alpha_matrix(i, j-1));  
 }
 
 void timeStepping(Eigen::MatrixXd& u, Eigen::MatrixXd& u_new, Eigen::MatrixXd& alpha_matrix) {

@@ -166,3 +166,60 @@ The comparison is on the same hardware as the FOM table above. The CPU version u
 | CPU     | $12.49$        |
 | GPU     | $0.43$         |
 | Speedup | $29.0\times$   |
+
+## Reduced-Order Model (ROM)
+A Galerkin ROM is constructed from the Proper Orthogonal Decomposition (POD) modes of the FOM solutions. Using an energy threshold of $$1-10^{-7}$$, the basis size is $$r = 11$$. The ROM is solved using the same forward Euler and finite-volume discretization as the FOM. 
+
+Let $$V\in\mathbb{R}^{N\times r}$$ denote the POD basis. We choose an affine approximation for the solution
+
+$$u\approx u_\mathrm{ref} + Vq$$
+
+The projected equation is
+
+$$\begin{align*}
+\frac{d(u_\mathrm{ref} + Vq)}{dt} &= \nabla \cdot (\alpha(u_\mathrm{ref} + Vq) \nabla (u_\mathrm{ref} + Vq)) \\
+\frac{dq}{dt} &= V^\top \nabla \cdot (\alpha(u_\mathrm{ref} + Vq) \nabla (u_\mathrm{ref} + Vq)) \\
+\end{align*}$$
+
+Using the same finite-volume formulation as the FOM, we have the update rule:
+
+$$q^{n+1} = q^n + V^\top R(u_\mathrm{ref} + Vq^n)$$
+
+where
+
+$$R(u^n) = \frac{\Delta t}{\Delta x^2} \left[ \alpha_{i+1/2, j}(u_{i+1,j}^n - u_{i,j}^n) - \alpha_{i-1/2, j}(u_{i,j}^n - u_{i-1,j}^n) \right] + \frac{\Delta t}{\Delta y^2} \left[ \alpha_{i, j+1/2}(u_{i,j+1}^n - u_{i,j}^n) - \alpha_{i, j-1/2}(u_{i,j}^n - u_{i,j-1}^n) \right]$$
+
+Clearly, although we have reduced the number of unknowns to only $$r$$, we still need to compute the nonlinear fluxes on the full grid. This is a common problem in nonlinear ROMs, and can be addressed with hyper-reduction techniques such as ECSW.
+
+### Hyper-Reduction with ECSW
+Energy-Conserving Sampling and Weighting (ECSW) [Farhat et al., 2015] removes the full-grid cost from the ROM. DEIM-type methods first approximate $$R$$ and then project it. ECSW instead approximates the projected residual $$V^\top R$$ directly, as a weighted sum over a small subset of cells.
+
+Each cell's residual $$R_e$$ depends only on its 5-point stencil, so the projected residual is a sum of per-cell contributions:
+
+$$V^\top R(u) = \sum_{e=1}^{N} V_e^\top R_e(u)$$
+
+where $$e$$ indexes cell $$(i,j)$$ and $$V_e \in \mathbb{R}^{1\times r}$$ is the corresponding row of $$V$$. ECSW keeps only a subset of cells $$\tilde{E}$$ and gives each one a positive weight:
+
+$$V^\top R(u) \approx \sum_{e\in\tilde{E}} \xi_e\, V_e^\top R_e(u), \qquad \xi_e > 0$$
+
+Each column of $$V$$ can be read as a virtual temperature perturbation, so each entry of $$V^\top R$$ is an energy-like quantity. The weights make up for the energy contributed by the cells that were dropped. Because the weights are positive, every retained cell still contributes with the right sign. This is what allows ECSW to preserve the structure and stability of the underlying discretization.
+
+#### Offline training
+The weights are trained on $$n_s$$ snapshots $$q^{(k)} = V^\top(u^{(k)} - u_\mathrm{ref})$$ taken from the FOM. For each cell and snapshot, compute the contribution
+
+$$c_e^{(k)} = V_e^\top R_e\left(u_\mathrm{ref} + Vq^{(k)}\right) \in \mathbb{R}^{r}$$
+
+and stack these contributions into a matrix $$C \in \mathbb{R}^{r n_s \times N}$$. Column $$e$$ of $$C$$ holds all snapshots for cell $$e$$. The exact projection corresponds to setting every weight to 1, which gives the target $$b = C\mathbf{1}$$. The weights then solve
+
+$$\min_{\xi}\ \lVert\xi\rVert_0 \quad \text{s.t.} \quad \lVert C\xi - b\rVert_2 \le \varepsilon\,\lVert b\rVert_2, \qquad \xi \ge 0$$
+
+This problem is NP-hard. In practice it is solved approximately with a sparse non-negative least-squares (NNLS) solver: a Lawson–Hanson active-set method that adds cells greedily and stops as soon as the tolerance $$\varepsilon$$ is met.
+
+#### Online evaluation
+To evaluate $$R_e$$ at a sampled cell, we also need its four neighbors, because the face diffusivities $$\alpha_{i\pm\frac12,j}$$ and $$\alpha_{i,j\pm\frac12}$$ depend on them. The *reduced mesh* is therefore the set of sampled cells plus their stencil neighbors. Let $$V_s$$ and $$u_{\mathrm{ref},s}$$ be the rows of $$V$$ and $$u_\mathrm{ref}$$ on this reduced mesh. Each time step then consists of three operations:
+
+1. Reconstruct the state on the reduced mesh only: $$u_s = u_{\mathrm{ref},s} + V_s q^n$$.
+2. Evaluate the nonlinear residual $$R_e(u_s)$$ at the sampled cells.
+3. Update the reduced coordinates: $$q^{n+1} = q^n + \sum_{e\in\tilde{E}} \xi_e V_e^\top R_e(u_s)$$.
+
+The weighted operator $$[\xi_e V_e^\top]_{e\in\tilde{E}}$$ is precomputed offline. The online cost per step is therefore $$\mathcal{O}(\lvert\tilde{E}\rvert\, r)$$ rather than $$\mathcal{O}(N r)$$, and it no longer depends on the size of the full grid.

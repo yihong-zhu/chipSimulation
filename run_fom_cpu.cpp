@@ -9,7 +9,7 @@
 
 int main(){
     std::cout << "OpenMP threads: " << omp_get_max_threads() << "\n";
-    std::cout << "dt: " << dt << "\n";
+    printParams();
 
     Eigen::MatrixXd alpha_matrix(nx, ny);
     Eigen::MatrixXd u(nx, ny);
@@ -49,6 +49,11 @@ int main(){
         std::cout << "Boundary conditions not satisfied.\n";
     }
 
+    double dev_final = maxDeviation(u, u_inf);
+    std::cout << "max deviation: " << dev_final << " K, ratio: " << dev_final / dev0 << ", converged: " << (dev_final < 1e-4 * dev0) << "\n";
+    double E_final = thermalEnergy(u);
+    std::cout << "Initial thermal energy: " << E0 << "\n";
+    std::cout << "Final thermal energy: " << E_final << "\n";
     std::cout << "relative energy change: " << (thermalEnergy(u) - E0) / E0 << "\n";
     
     return 0;

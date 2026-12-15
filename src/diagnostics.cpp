@@ -28,6 +28,11 @@ double thermalEnergy(const double* u) {
     return sum;
 }
 
+double maxDeviation(const Eigen::MatrixXd& u, double u_inf) {
+    auto interior = u.block(1, 1, u.rows() - 2, u.cols() - 2);
+    return (interior.array() - u_inf).abs().maxCoeff();
+}
+
 double maxDeviation(const double* u, double u_inf) {
     double m = 0.0;
     for (int j = 1; j < ny - 1; j++)
