@@ -10,3 +10,11 @@
         exit(EXIT_FAILURE); \
     } \
 }
+
+#define CHECK_CUSOLVER(call) { \
+    cusolverStatus_t st = call; \
+    if (st != CUSOLVER_STATUS_SUCCESS) { \
+        fprintf(stderr, "cuSOLVER error %d in %s:%d\n", st, __FILE__, __LINE__); \
+        exit(EXIT_FAILURE); \
+    } \
+}

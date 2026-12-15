@@ -155,3 +155,14 @@ $$
 \text{effective bandwidth} = \frac{\text{bytes per step}}{\text{time per step}}
 $$
 
+## POD Speedup
+The POD computation is performed on the snapshot matrix $S$ of size $N \times m$. 
+Here $N=1000\times 100$ because we are only training on the interior points and $m=276$ because we sampled the solution more finely at the start and more coarsely at the end. This is justified since the solution changes rapidly at the start and slowly at the end.
+
+The comparison is on the same hardware as the FOM table above. The CPU version uses 24 cores, while the GPU version uses a quarter of an A30 GPU.
+
+|         | Time (sec)     | 
+|:--------|:---------------|
+| CPU     | $12.49$        |
+| GPU     | $0.43$         |
+| Speedup | $29.0\times$   |
