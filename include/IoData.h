@@ -44,7 +44,7 @@ inline Eigen::MatrixXd buildSnapshotMatrix(const std::string& timesFile) {
     int n = 0;
     while(times >> step >> t){
         char filename[64];
-        std::snprintf(filename, sizeof(filename), "data/snapshot_%07d.bin", step);
+        std::snprintf(filename, sizeof(filename), "data/FOM/snapshot_%07d.bin", step);
         loadSnapshot(u.data(), size, filename);
         
         Eigen::Map<Eigen::MatrixXd> grid(u.data(), nx, ny);
