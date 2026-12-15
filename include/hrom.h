@@ -15,6 +15,8 @@ struct ReducedMesh{
 
 ReducedMesh buildReducedMesh(const Eigen::MatrixXd& V, const Eigen::VectorXd& uref, const Eigen::VectorXd& xi);
 
+void cellResidual(const ReducedMesh& rm, const Eigen::VectorXd& q, Eigen::VectorXd& R);
+
 void hromResidual(const ReducedMesh& rm, const Eigen::VectorXd& q, Eigen::VectorXd& Rq);
 
 void hromStep(const ReducedMesh& rm, Eigen::VectorXd& q);

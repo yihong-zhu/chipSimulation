@@ -94,6 +94,38 @@ ReducedMesh buildReducedMesh(const Eigen::MatrixXd& V, const Eigen::VectorXd& ur
     return rm;
 }
 
+void cellResidual(const ReducedMesh& rm, const Eigen::VectorXd& q, Eigen::VectorXd& R){
+    /*
+    Per-cell residuals R_e(uref + V q) at the sampled cells, without the factor dt.
+    For the Galerkin mesh (all cells, xi = 1) local = global index, so R is the full interior residual.
+
+    Inputs:
+        rm (ReducedMesh): reduced mesh from buildReducedMesh.
+        q (Eigen::VectorXd): reduced coordinates (r).
+
+    Outputs:
+        R (Eigen::VectorXd): residual of each sampled cell (nSample), in local order.
+    */
+    R.resize(rm.nSample);
+    Eigen::VectorXd u_s = rm.uref_s + rm.Vs * q;
+
+    // alpha once per reduced-mesh cell, as the FOM does with its alpha matrix
+    Eigen::VectorXd alpha_s(u_s.size());
+    for(int m = 0; m < u_s.size(); m++){
+        alpha_s(m) = alpha(u_s(m));
+    }
+
+    #pragma omp parallel for
+    for(int e = 0; e < rm.nSample; e++){
+        int iL = rm.neighbors(e, 0);
+        int iR = rm.neighbors(e, 1);
+        int iT = rm.neighbors(e, 2);
+        int iB = rm.neighbors(e, 3);
+        R(e) = cellFluxDiv(u_s(e), u_s(iL), u_s(iR), u_s(iT), u_s(iB),
+                           alpha_s(e), alpha_s(iL), alpha_s(iR), alpha_s(iT), alpha_s(iB));
+    }
+}
+
 void hromResidual(const ReducedMesh& rm, const Eigen::VectorXd& q, Eigen::VectorXd& Rq){
     /*
     Hyper-reduced residual Rq = sum_e xi_e V_e^T R_e(uref + V q), without the factor dt.
@@ -105,24 +137,8 @@ void hromResidual(const ReducedMesh& rm, const Eigen::VectorXd& q, Eigen::Vector
     Outputs:
         Rq (Eigen::VectorXd): reduced residual (r).
     */
-    Eigen::VectorXd u_s = rm.uref_s + rm.Vs * q;
-
-    // alpha once per reduced-mesh cell, as the FOM does with its alpha matrix
-    Eigen::VectorXd alpha_s(u_s.size());
-    for(int m = 0; m < u_s.size(); m++){
-        alpha_s(m) = alpha(u_s(m));
-    }
-
-    Eigen::VectorXd R(rm.nSample);
-    #pragma omp parallel for
-    for(int e = 0; e < rm.nSample; e++){
-        int iL = rm.neighbors(e, 0);
-        int iR = rm.neighbors(e, 1);
-        int iT = rm.neighbors(e, 2);
-        int iB = rm.neighbors(e, 3);
-        R(e) = cellFluxDiv(u_s(e), u_s(iL), u_s(iR), u_s(iT), u_s(iB),
-                           alpha_s(e), alpha_s(iL), alpha_s(iR), alpha_s(iT), alpha_s(iB));
-    }
+    Eigen::VectorXd R;
+    cellResidual(rm, q, R);
 
     Rq = rm.W.transpose() * R;
 }
