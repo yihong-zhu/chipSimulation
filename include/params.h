@@ -15,6 +15,9 @@ constexpr double dy = H/(ny-2); // grid spacing in y direction
 const double dt = 0.8 * 1/(2*alpha300) * std::pow(1/dx/dx + 1/dy/dy, -1); // time step size based on stability condition
 constexpr double sigma = 0.1 * H; // standard deviation of the Gaussian distribution
 
+// ECSW parameters
+constexpr double ecsw_tol = 1e-4; // tolerance for ECSW training
+
 inline void printParams() {
     std::cout << "nx: " << nx << ", ny: " << ny << "\n";
     std::cout << "dt: " << dt << "\n";

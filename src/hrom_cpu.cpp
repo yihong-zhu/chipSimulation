@@ -35,7 +35,7 @@ ReducedMesh buildReducedMesh(const Eigen::MatrixXd& V, const Eigen::VectorXd& ur
         xi (Eigen::VectorXd): ECSW weights on all interior cells (N), zero for dropped cells.
 
     Outputs:
-        ReducedMesh: local-numbered reduced mesh with Vs, uref_s, neighbors and W.
+        ReducedMesh: local-numbered reduced mesh with Vs, uref_s, neighbors and xiVs.
     */
     ReducedMesh rm;
     int N = xi.size();
@@ -89,7 +89,7 @@ ReducedMesh buildReducedMesh(const Eigen::MatrixXd& V, const Eigen::VectorXd& ur
     rm.Vs = V(rm.sampledCells_neighbors, Eigen::all); // Vs ordered like [centers, neighbors]
     rm.uref_s = uref(rm.sampledCells_neighbors);
     Eigen::VectorXd xi_s = xi(rm.sampledCells);
-    rm.W = xi_s.asDiagonal() * rm.Vs.topRows(rm.nSample); // Vs.topRows(nSample) gives the rows of V corresponding to the sampled cells centers
+    rm.xiVs = xi_s.asDiagonal() * rm.Vs.topRows(rm.nSample); // Vs.topRows(nSample) gives the rows of V corresponding to the sampled cells centers
 
     return rm;
 }
@@ -140,7 +140,7 @@ void hromResidual(const ReducedMesh& rm, const Eigen::VectorXd& q, Eigen::Vector
     Eigen::VectorXd R;
     cellResidual(rm, q, R);
 
-    Rq = rm.W.transpose() * R;
+    Rq = rm.xiVs.transpose() * R;
 }
 
 void hromStep(const ReducedMesh& rm, Eigen::VectorXd& q){

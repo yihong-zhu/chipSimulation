@@ -5,6 +5,7 @@
 #include <string>
 #include <Eigen/Dense>
 #include "params.h"
+#include "hrom.h"
 
 inline void saveSnapshot(const double* u, size_t count, const std::string& filename) {
     std::ofstream file(filename, std::ios::binary);
@@ -54,4 +55,19 @@ inline Eigen::MatrixXd buildSnapshotMatrix(const std::string& timesFile) {
     std::cout << "loaded " << n << " snapshots, N = " << N << "\n";
 
     return S;
+}
+
+inline void saveReducedMesh(ReducedMesh& rm, Eigen::VectorXd& xi, const std::string& filename) {
+    std::ofstream file(filename, std::ios::binary);
+    if (!file){
+        std::cerr << "cannot open " << filename << "\n";
+        return;
+    }
+    int n1Mesh = rm.sampledCells_neighbors.size();
+    Eigen::VectorXd xi_s = xi(rm.sampledCells); // ECSW weights on the sampled cells
+
+    file.write(reinterpret_cast<const char*>(&rm.nSample), sizeof(int));
+    file.write(reinterpret_cast<const char*>(&n1Mesh), sizeof(int));
+    file.write(reinterpret_cast<const char*>(rm.sampledCells_neighbors.data()), n1Mesh * sizeof(int)); // level 1 reduced mesh
+    file.write(reinterpret_cast<const char*>(xi_s.data()), xi_s.size() * sizeof(double)); // ECSW weights
 }

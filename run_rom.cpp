@@ -7,11 +7,9 @@
 #include "params.h"
 #include "hrom.h"
 #include "fom_cpu.h"
+#include "ecsw.h"
 
-void runPOD(std::string timesFile, double threshold, Eigen::MatrixXd& V, Eigen::VectorXd& uref, bool useGPU) {
-    // build snapshot matrix S
-    Eigen::MatrixXd S = buildSnapshotMatrix(timesFile);
-
+void runPOD(const Eigen::MatrixXd& S, double threshold, Eigen::MatrixXd& V, Eigen::VectorXd& uref, bool useGPU) {
     // build reference vector uref
     uref = S.rowwise().mean();
 
@@ -34,17 +32,34 @@ int main() {
     bool useGPU = true; // Set to true to use GPU, false for CPU
     std::cout << "Eigen threads: " << Eigen::nbThreads() << "\n";
     std::cout << "Using " << (useGPU ? "GPU" : "CPU") << " for POD computation." << std::endl;
-    std::string timesFile = "data/FOM/snapshot_times.txt";
+    
     Eigen::MatrixXd V; // POD basis matrix
     Eigen::VectorXd uref; // Reference vector
 
-    runPOD(timesFile, 1-1e-7, V, uref, useGPU);
+    // build snapshot matrix S
+    std::string timesFile = "data/FOM/snapshot_times.txt";
+    Eigen::MatrixXd S = buildSnapshotMatrix(timesFile);
+    runPOD(S, 1-1e-7, V, uref, useGPU);
+
+    // Training of ECSW weights using NNLS
+    Eigen::VectorXd xi;
+    { // Q, rmFull, C are only needed for training, so we can limit their scope
+        Eigen::MatrixXd Q = V.transpose() * (S.colwise() - uref);
+        ReducedMesh rmFull = buildReducedMesh(V, uref, Eigen::VectorXd::Ones(V.rows()));
+        Eigen::MatrixXd C = buildTrainingMatrix(rmFull, V, Q);
+        xi = trainECSW(C, ecsw_tol);
+
+        std::cout << "ECSW reltol: " << ecsw_tol << std::endl;
+        std::cout << "ECSW training completed." << std::endl;
+        Eigen::VectorXd d = C * Eigen::VectorXd::Ones(V.rows());
+        std::cout << "|C xi - d|/|d|: " << (C*xi - d).norm() / d.norm() << std::endl;
+    }
+    ReducedMesh rm = buildReducedMesh(V, uref, xi);
+    saveReducedMesh(rm, xi, "data/ROM/reduced_mesh.bin");
+    std::cout << "reduced mesh size (level 0): " << rm.nSample << std::endl;
+    std::cout << "reduced mesh size (level 1): " << rm.sampledCells_neighbors.size() << std::endl;
 
     // ROM time stepping
-    // Eigen::VectorXd xi = computeECSWWeights(V, uref);
-    Eigen::VectorXd xi = Eigen::VectorXd::Ones(V.rows()); // For testing, use uniform weights
-    ReducedMesh rm = buildReducedMesh(V, uref, xi);
-
     Eigen::MatrixXd u0(nx, ny);
     initializeGrid(u0);
     Eigen::VectorXd u0_interior = u0.block(1, 1, nx-2, ny-2).reshaped(); // flatten interior cells to vector
@@ -60,10 +75,10 @@ int main() {
     int maxSteps = 38573; // maximum number of time steps
     for(int step = 0; step < maxSteps; step++){
         hromStep(rm, q);
-        Eigen::VectorXd u = uref + V * q; // reconstruct full solution from reduced coordinates
         
         if(step+1 >= nextSave || step == maxSteps - 1){
             char name[64]; std::snprintf(name, sizeof(name), "data/ROM/snapshot_%07d.bin", step+1);
+            Eigen::VectorXd u = uref + V * q; // reconstruct full solution from reduced coordinates
             saveSnapshot(u.data(), u.size(), name);
             times << step+1 << " " << (step+1) * dt << "\n";
             nextSave *= 1.05;

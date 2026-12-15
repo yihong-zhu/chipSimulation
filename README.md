@@ -215,6 +215,8 @@ $$\min_{\xi}\ \lVert\xi\rVert_0 \quad \text{s.t.} \quad \lVert C\xi - b\rVert_2 
 
 This problem is NP-hard. In practice it is solved approximately with a sparse non-negative least-squares (NNLS) solver: a Lawson–Hanson active-set method that adds cells greedily and stops as soon as the tolerance $$\varepsilon$$ is met.
 
+The nnls solver is obtained from [eigen3-nnls](https://github.com/hmatuschek/eigen3-nnls/blob/master/src/nnls.h), and slightly modified to allow for a tolerance parameter. The solver is called from `trainECSW()` in `ecsw.h`.
+
 #### Online evaluation
 To evaluate $$R_e$$ at a sampled cell, we also need its four neighbors, because the face diffusivities $$\alpha_{i\pm\frac12,j}$$ and $$\alpha_{i,j\pm\frac12}$$ depend on them. The *reduced mesh* is therefore the set of sampled cells plus their stencil neighbors. Let $$V_s$$ and $$u_{\mathrm{ref},s}$$ be the rows of $$V$$ and $$u_\mathrm{ref}$$ on this reduced mesh. Each time step then consists of three operations:
 

@@ -10,7 +10,7 @@ struct ReducedMesh{
     std::vector<int> sampledCells; // global interior indices of sampled cells (xi != 0)
     std::vector<int> sampledCells_neighbors; // global interior indices of sampled cells and their neighbors, sampled cells first
     Eigen::MatrixXi neighbors; // local indices (L, R, T, B) of each sampled cell's neighbors, wall side -> self (nSample x 4)
-    Eigen::MatrixXd W; // weights of ECSW times V rows, xi_e * V_e (nSample x r)
+    Eigen::MatrixXd xiVs; // ECSW weights times sampled V rows, xi_e * V_e (nSample x r)
 };
 
 ReducedMesh buildReducedMesh(const Eigen::MatrixXd& V, const Eigen::VectorXd& uref, const Eigen::VectorXd& xi);
