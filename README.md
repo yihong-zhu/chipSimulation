@@ -64,6 +64,7 @@ For demonstration purposes, we assume the material is silicon, which has a therm
 $$\alpha(u) = \alpha_{300} \left( \frac{300}{u} \right)^{4/3}$$
 
 where $\alpha_{300} = 8.8 \times 10^{-5} \text{ m}^2/\text{s}$ is the thermal diffusivity at 300 K. The 4/3 power law comes from Selberherr's model for silicon.
+For numerical efficiency, the $(300/u)^{4/3}$ is computed using `cbrt(300/u)` raised to the fourth power, which is faster than using `pow(300.0/u, 4.0/3.0)`.
 
 The time step $\Delta t$ is chosen based on the stability condition for the explicit scheme (using Von Neumann stability analysis):
 
@@ -241,10 +242,10 @@ For FP64 throughput, each GPU FP64 unit and each CPU AVX-512 fused multiply-add 
 ### FOM: CPU vs GPU
 |         Mesh size        |   Steps   | CPU wall clock (s) | CPU per step ($\mu\text{s}$) | GPU wall clock (s) | GPU per step ($\mu\text{s}$) |   Speedup    | GPU BW, GB/s (% of peak) |
 |:------------------------:|:---------:|:------------------:|:----------------------------:|:------------------:|:----------------------------:|:------------:|:------------------------:|
-|     $252 \times 27$      |  38,573   |        2.87        |             74.5             |       0.345        |             8.95             | $8.3\times$  |         30 (13%)         |
-|     $502 \times 52$      |  153,976  |        28.8        |             187              |        2.10        |             13.6             | $13.8\times$ |         77 (33%)         |
-|    $1002 \times 102$     |  614,946  |       332.5        |             541              |        19.7        |             32.0             | $16.9\times$ |        128 (55%)         |
-|    $2002 \times 202$     | 2,458,825 |      4,664.9       |            1,897             |       316.2        |            128.6             | $14.8\times$ |        127 (54%)         |
+|     $252 \times 27$      |  38,573   |        1.90        |             49.4             |       0.314        |             8.13             | $6.1\times$  |         34 (14%)         |
+|     $502 \times 52$      |  153,976  |        17.4        |             113              |        1.64        |             10.6             | $10.6\times$ |         98 (42%)         |
+|    $1002 \times 102$     |  614,946  |       171.7        |             279              |        12.3        |             20.1             | $13.9\times$ |        204 (87%)         |
+|    $2002 \times 202$     | 2,458,825 |      2,288.8       |             931              |       215.1        |             87.5             | $10.6\times$ |        185 (79%)         |
 
 CPU: 24 cores with OpenMP. GPU: 1/4 MIG slice of an NVIDIA A30. Both codes run to the same convergence threshold ($\max |u - u_\infty| < 10^{-4} \times \text{initial deviation}$), which takes $\approx 1400$ s of simulated time on every grid.
 The timing includes the boundary-condition kernel, so these numbers understate the bandwidth achieved by the main compute kernels.
@@ -288,13 +289,13 @@ The CPU and GPU training give the same reduced mesh size and ECSW residual.
 
 | Stage                                   | CPU (s)  | GPU (s) | Speedup      |
 |:----------------------------------------|:--------:|:-------:|:------------:|
-| FOM time stepping (2,458,825 steps)     | 4,664.9  | 316.2   | $14.8\times$ |
+| FOM time stepping (2,458,825 steps)     | 2,288.8  | 215.1   | $10.6\times$ |
 | POD                                     | 20.59    | 1.02    | $20.1\times$ |
 | ECSW NNLS solve                         | 3.13     | 1.87    | $1.7\times$  |
-| HPROM time stepping (2,458,825 steps)    | 34.79    | 6.03    | $5.8\times$  |
-| **HPROM vs FOM time stepping speedup**   | $134\times$  | $52\times$ |              |
+| HPROM time stepping (2,458,825 steps)    | 14.74    | 4.95    | $3.0\times$  |
+| **HPROM vs FOM time stepping speedup**   | $155\times$  | $43\times$ |              |
 
-The POD, NNLS and HPROM times are the mean of three runs. The CPU runs use 24 threads with `OMP_PROC_BIND=close OMP_PLACES=cores`. The NNLS time is the solver only and excludes copying $C$ to the GPU. The HPROM time excludes writing snapshots to disk.
+The POD and NNLS times are the mean of three runs; the HPROM times are from a single run. The CPU runs use 24 threads with `OMP_PROC_BIND=close OMP_PLACES=cores`. The NNLS time is the solver only and excludes copying $C$ to the GPU. The HPROM time excludes writing snapshots to disk.
 
 The accuracy of the HPROM is measured by the relative error $\lVert u_\text{FOM} - u_\text{HPROM}\rVert_2 / \lVert u_\text{FOM}\rVert_2$ at each saved FOM snapshot (`scripts/checkROM.py`):
 

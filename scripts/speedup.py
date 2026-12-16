@@ -2,8 +2,8 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 meshSize = [252*27, 502*52, 1002*102, 2002*202]
-cpu_time = [2.87, 28.8, 332.5, 4664.9]
-gpu_time = [0.345, 2.10, 19.7, 316.2]
+cpu_time = [1.904, 17.392, 171.721, 2288.814]
+gpu_time = [0.314, 1.638, 12.337, 215.104]
 
 plt.figure(figsize=(6, 4))
 plt.plot(meshSize, cpu_time, marker='o', label='CPU')

@@ -30,5 +30,4 @@ inline void printParams() {
     std::cout << "saveRatio: " << saveRatio << "\n";
     std::cout << "sigma: " << sigma << "\n\n";
     std::cout << "ECSW tolerance: " << ecsw_tol << "\n";
-    std::cout << "Using " << (useGPU ? "GPU" : "CPU") << " for ECSW training and ROM time stepping.\n";
 }

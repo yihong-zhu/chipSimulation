@@ -39,7 +39,7 @@ int main(int argc, char** argv) {
     std::cout << "save ROM snapshots: " << (SAVESNAPSHOT ? "true" : "false") << std::endl;
 
     std::cout << "Eigen threads: " << Eigen::nbThreads() << "\n";
-    std::cout << "Using " << (useGPU ? "GPU" : "CPU") << " for POD computation." << std::endl;
+    std::cout << "Using " << (useGPU ? "GPU" : "CPU") << " for POD, ECSW training, and ROM time stepping.\n";
     std::string outputDir = useGPU ? "data/ROM/GPU/" : "data/ROM/CPU/";
     
     Eigen::MatrixXd V; // POD basis matrix

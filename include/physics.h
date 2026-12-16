@@ -9,7 +9,8 @@
 #endif
 
 HD inline double alpha(double u){
-    return alpha300 * pow(300.0 / u, 4.0/3.0);
+    double s = cbrt(300.0 / u);
+    return alpha300 * s * s * s * s; // equivalent to pow(300.0 / u, 4.0/3.0)
 }
 
 HD inline double faceFlux(double uL, double uR, double alpha_L, double alpha_R){
