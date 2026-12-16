@@ -15,4 +15,4 @@ ReducedMeshGPU uploadReducedMesh(const ReducedMesh& rm);
 
 void freeReducedMeshGPU(ReducedMeshGPU& d_rm);
 
-void hromStepGPU(const ReducedMeshGPU& rmGPU, double* q, double dt);
+void hromStepGPU(const ReducedMeshGPU& rmGPU, double* q, double dt, int nSteps);

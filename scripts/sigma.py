@@ -5,7 +5,7 @@ import os
 import numpy as np
 import matplotlib.pyplot as plt
 
-nx, ny = 1002, 102          # grid points incl. ghost cells, must match include/params.h
+nx, ny = 2002, 202          # grid points incl. ghost cells, must match include/params.h
 threshold = 1 - 1e-7        # energy criterion used in run_rom.cpp
 script_dir = os.path.dirname(os.path.abspath(__file__))
 data_dir = os.path.join(script_dir, "..", "data", "FOM")

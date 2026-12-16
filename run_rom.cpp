@@ -9,8 +9,9 @@
 #include "fom_cpu.h"
 #include "ecsw.h"
 #include "hrom_gpu.h"
+#include <cmath>
 
-#define SAVESNAPSHOT true
+#define SAVESNAPSHOT false
 
 void runPOD(const Eigen::MatrixXd& S, double threshold, Eigen::MatrixXd& V, Eigen::VectorXd& uref) {
     // build reference vector uref
@@ -31,7 +32,12 @@ void runPOD(const Eigen::MatrixXd& S, double threshold, Eigen::MatrixXd& V, Eige
     std::cout << "|V^T V|: " << (Eigen::MatrixXd::Identity(V.cols(), V.cols()) - V.transpose() * V).norm() << std::endl;
 }
 
-int main() {
+int main(int argc, char** argv) {
+    if(argc > 1 && std::string(argv[1]) == "gpu"){
+        useGPU = true;
+    }
+    std::cout << "save ROM snapshots: " << (SAVESNAPSHOT ? "true" : "false") << std::endl;
+
     std::cout << "Eigen threads: " << Eigen::nbThreads() << "\n";
     std::cout << "Using " << (useGPU ? "GPU" : "CPU") << " for POD computation." << std::endl;
     std::string outputDir = useGPU ? "data/ROM/GPU/" : "data/ROM/CPU/";
@@ -88,19 +94,36 @@ int main() {
 
         Eigen::VectorXd q_gpu = Eigen::VectorXd::Zero(q.size());
         auto start_time = std::chrono::high_resolution_clock::now();
-        for(int step = 0; step < maxSteps; step++){
-            hromStepGPU(rmGPU, d_q, dt); // 1 step on GPU
+
+        int stepsCompleted = 0;
+        while(stepsCompleted < maxSteps){
+            // decide how many steps to take in this launch
+            int nextStop = maxSteps; // default to maxSteps if no snapshot saving is needed
             if(SAVESNAPSHOT){
-                if(step+1 >= nextSave || step == maxSteps - 1){
-                    CHECK_CUDA(cudaMemcpy(q_gpu.data(), d_q, q.size() * sizeof(double), cudaMemcpyDeviceToHost));
-                    char name[64]; std::snprintf(name, sizeof(name), "%ssnapshot_%07d.bin", outputDir.c_str(), step+1);
-                    Eigen::VectorXd u = uref + V * q_gpu; // reconstruct full solution from reduced coordinates
-                    saveSnapshot(u.data(), u.size(), name);
-                    times << step+1 << " " << (step+1) * dt << "\n";
-                    nextSave *= saveRatio;
+                nextStop = static_cast<int>(std::ceil(nextSave));
+                if(nextStop <= stepsCompleted){
+                    nextStop = stepsCompleted + 1; // take at least 1 step
+                }
+
+                if(nextStop > maxSteps){
+                    nextStop = maxSteps;
                 }
             }
+
+            hromStepGPU(rmGPU, d_q, dt, nextStop - stepsCompleted); // take multiple steps on GPU
+            stepsCompleted = nextStop;
+
+            if(SAVESNAPSHOT){
+                CHECK_CUDA(cudaMemcpy(q_gpu.data(), d_q, q.size() * sizeof(double), cudaMemcpyDeviceToHost));
+                char name[64]; std::snprintf(name, sizeof(name), "%ssnapshot_%07d.bin", outputDir.c_str(), stepsCompleted);
+                Eigen::VectorXd u = uref + V * q_gpu; // reconstruct full solution from reduced coordinates
+                saveSnapshot(u.data(), u.size(), name);
+                times << stepsCompleted << " " << (stepsCompleted) * dt << "\n";
+                nextSave *= saveRatio;
+            }
         }
+        CHECK_CUDA(cudaDeviceSynchronize());
+
         auto end_time = std::chrono::high_resolution_clock::now();
         std::cout << "GPU ROM total time stepping time: " << std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time).count() << " ms\n";
 

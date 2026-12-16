@@ -13,10 +13,11 @@
 #include "diagnostics.h"
 #include "IoData.h"
 
-#define SAVESNAPSHOT true
+#define SAVESNAPSHOT false
 
 int main(){
     printParams();
+    std::cout << "savesnapshot: " << (SAVESNAPSHOT ? "true" : "false") << "\n";
     
     double rx = dt / (dx * dx);
     double ry = dt / (dy * dy);

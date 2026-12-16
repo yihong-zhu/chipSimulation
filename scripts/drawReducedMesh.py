@@ -1,7 +1,7 @@
 # ECSW reduced mesh on the 2D heat-conduction strip. Level 0: sampled cells (xi > 0), where residuals
 # are evaluated and weighted, colored by xi. Level 1: their extra stencil neighbours (green), whose states
 # and alpha(u) are also reconstructed every step to evaluate the level 0 fluxes.
-# Data: data/ROM/reduced_mesh.bin, written by saveReducedMesh (include/IoData.h) in run_rom.cpp.
+# Data: data/ROM/GPU/reduced_mesh.bin, written by saveReducedMesh (include/IoData.h) in run_rom.cpp.
 # Layout: nSample (int32), nMesh (int32), sampledCells_neighbors (nMesh int32, sampled cells
 # first, global interior index k = (i-1) + (j-1)(nx-2)), xi of the sampled cells (nSample float64).
 
@@ -11,10 +11,10 @@ import matplotlib.pyplot as plt
 from matplotlib.colors import LogNorm, ListedColormap
 from matplotlib.patches import Patch, Rectangle
 
-nx, ny = 252, 27            # grid points incl. ghost cells, must match include/params.h
+nx, ny = 2002, 202            # grid points incl. ghost cells, must match include/params.h
 L, H = 1.0, 0.1             # domain size (m)
 script_dir = os.path.dirname(os.path.abspath(__file__))
-mesh_file = os.path.join(script_dir, "..", "data", "ROM", "reduced_mesh.bin")
+mesh_file = os.path.join(script_dir, "..", "data", "ROM", "GPU", "reduced_mesh.bin")
 
 with open(mesh_file, "rb") as f:
     nSample, nMesh = np.fromfile(f, dtype=np.int32, count=2)
@@ -51,13 +51,13 @@ cbar.set_label(r"ECSW Weight $\xi_e$")
 ax.set_aspect("equal")
 ax.set_xlim(0, L)
 ax.set_ylim(0, H)
-ax.set_xlabel(r"$x$ [m]")
-ax.set_ylabel(r"$y$ [m]")
+ax.set_xlabel(r"$x$")
+ax.set_ylabel(r"$y$", rotation=0)
 # legend above the strip instead of a title; "outside" makes constrained layout reserve room for it
 handles = [Patch(facecolor=cmap(0.6), label=f"Level 0: {nSample} sampled cells (colored by $\\xi_e$)"),
            Patch(facecolor="tab:green", label=f"Level 1: + {nMesh - nSample} stencil neighbors = {nMesh} of {N} cells")]
 fig.legend(handles=handles, loc="outside upper center", ncol=2, frameon=False)
 
 out_file = os.path.join(script_dir, "ReducedMesh.png")
-plt.savefig(out_file, bbox_inches="tight", dpi=450)
+plt.savefig(out_file, bbox_inches="tight", dpi=600)  # cells are ~2.7 px wide at 600 dpi; zoom in to see them
 print(f"Saved {out_file}")

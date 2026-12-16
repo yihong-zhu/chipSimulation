@@ -24,6 +24,13 @@ Eigen::MatrixXd buildTrainingMatrix(const ReducedMesh& rmFull, const Eigen::Matr
     int Ns = Q.cols(); // number of training snapshots
 
     Eigen::MatrixXd C(r * Ns, Ne);
+    // NUMA (Non-Uniform Memory Access) first touch: a page is placed in the memory of the socket whose thread writes it first.
+    // Same static column split as the NNLS gradient loop, so each thread later reads its columns locally.
+    #pragma omp parallel for
+    for(int e=0; e<Ne; e++){
+        C.col(e).setZero();
+    }
+
     Eigen::VectorXd R;
     for(int k = 0; k < Ns; k++){ // build row blocks of C, each row block is r-by-Ne
         cellResidual(rmFull, Q.col(k), R); // build R = R(u_ref + Vq_k) at all cells, in local order (same as global order for rmFull)

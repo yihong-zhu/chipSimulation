@@ -115,7 +115,7 @@ void cellResidual(const ReducedMesh& rm, const Eigen::VectorXd& q, Eigen::Vector
         alpha_s(m) = alpha(u_s(m));
     }
 
-    #pragma omp parallel for
+    // #pragma omp parallel for
     for(int e = 0; e < rm.nSample; e++){
         int iL = rm.neighbors(e, 0);
         int iR = rm.neighbors(e, 1);

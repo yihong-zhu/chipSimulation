@@ -11,14 +11,14 @@ constexpr int nx = 2002; // number of grid points in x direction
 constexpr int ny = 202; // number of grid points in y direction
 constexpr double dx = L/(nx-2); // grid spacing in x direction
 constexpr double dy = H/(ny-2); // grid spacing in y direction
-constexpr int maxSteps = 614946; // maximum number of time steps (both FOM and ROM, mainly for GPU)
+constexpr int maxSteps = 2458825; // maximum number of time steps (both FOM and ROM, mainly for GPU)
 
-constexpr double saveRatio = 1.15; // geometric snapshot saving ratio: next_save_time = saveRatio * previous_save_time
+constexpr double saveRatio = 1.1; // geometric snapshot saving ratio: next_save_time = saveRatio * previous_save_time
 
 const double dt = 0.8 * 1/(2*alpha300) * std::pow(1/dx/dx + 1/dy/dy, -1); // time step size based on stability condition
 constexpr double sigma = 0.1 * H; // standard deviation of the Gaussian distribution
 
-const bool useGPU = false; // whether to use GPU for ECSW training and ROM time stepping
+inline bool useGPU = false; // whether to use GPU for ECSW training and ROM time stepping, default is false (CPU only)
 
 // ECSW parameters
 constexpr double ecsw_tol = 1e-4; // tolerance for ECSW training

@@ -1,10 +1,10 @@
 import os
 import numpy as np
 
-nx, ny = 252, 27          # grid points incl. ghost cells, must match include/params.h
+nx, ny = 2002, 202          # grid points incl. ghost cells, must match include/params.h
 threshold = 1 - 1e-7        # energy criterion used in run_rom.cpp
 current_dir = os.path.dirname(os.path.abspath(__file__))
-useGPU = False
+useGPU = True
 print(f"Checking ROM results for {'GPU' if useGPU else 'CPU'} implementation...")
 
 fom_data_dir = os.path.join(current_dir, "..", "data", "FOM")

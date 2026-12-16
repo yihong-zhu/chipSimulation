@@ -91,24 +91,38 @@ __device__ void hromStep(const ReducedMeshGPU& rm, double* q, double dt, double*
     __syncthreads();
 }
 
-__global__ void hromStepKernel(const ReducedMeshGPU rm, double* q, double dt){
+__global__ void hromMultiStepKernel(const ReducedMeshGPU rm, double* q, double dt, int nSteps){
     extern __shared__ double shmem[];
-    hromStep(rm, q, dt, shmem);
+    double* q_s = shmem + 2*rm.nMesh + rm.nSample; 
+
+    for(int k=threadIdx.x; k<rm.r; k+=blockDim.x){
+        q_s[k] = q[k]; // copy reduced coordinates to shared memory
+    }
+    __syncthreads();
+
+    for(int step=0; step<nSteps; ++step){
+        hromStep(rm, q_s, dt, shmem);
+    }
+
+    for(int k=threadIdx.x; k<rm.r; k+=blockDim.x){
+        q[k] = q_s[k]; // copy updated reduced coordinates back to global memory
+    }
 }
 
-void hromStepGPU(const ReducedMeshGPU& rmGPU, double* q, double dt){
+void hromStepGPU(const ReducedMeshGPU& rmGPU, double* q, double dt, int nSteps){
     /*
-    Perform one step of HROM integration on the GPU.
+    Perform nSteps of HROM integration on the GPU.
 
     Inputs:
         rmGPU (ReducedMeshGPU): reduced mesh on the GPU.
         q (double*): reduced coordinates on the GPU.
         dt (double): time step size.
+        nSteps (int): number of steps to perform.
 
     Outputs:
         None. The reduced coordinates q are updated in place.
     */
     int threadsPerBlock = 256;
-    int sharedMemSize = (2 * rmGPU.nMesh + rmGPU.nSample) * sizeof(double); // u_s, alpha_s, R
-    hromStepKernel<<<1, threadsPerBlock, sharedMemSize>>>(rmGPU, q, dt);
+    int sharedMemSize = (2 * rmGPU.nMesh + rmGPU.nSample + rmGPU.r) * sizeof(double); // u_s, alpha_s, R, q_s
+    hromMultiStepKernel<<<1, threadsPerBlock, sharedMemSize>>>(rmGPU, q, dt, nSteps);
 }

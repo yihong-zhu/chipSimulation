@@ -5,9 +5,9 @@ from matplotlib.animation import FuncAnimation
 from matplotlib.colors import LogNorm, Normalize
 
 # Grid and domain: must match the solver
-nx, ny = 1002, 102          # grid points including ghost cells
+nx, ny = 2002, 202          # grid points including ghost cells
 L, H = 1.0, 0.1             # domain size (m)
-data_dir = "data"
+data_dir = "../data/FOM"
 out_file = "heat.gif"
 
 # Color scale, fixed across all frames:
@@ -51,8 +51,8 @@ fig, ax = plt.subplots(figsize=(10, 2.6), layout="constrained")
 im = ax.imshow(frames[0], origin="lower", extent=[0, L, 0, H], cmap="inferno", norm=norm)
 cbar = fig.colorbar(im, ax=ax, orientation="horizontal", fraction=0.15, pad=0.15)
 cbar.set_label(cbar_label)
-ax.set_xlabel(r"$x$ (m)")
-ax.set_ylabel(r"$y$ (m)")
+ax.set_xlabel(r"$x$")
+ax.set_ylabel(r"$y$", rotation=0)
 title = ax.set_title(f"Time = {times[0]:.3g} s")
 
 

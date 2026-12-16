@@ -2,8 +2,7 @@ data/
 run_fom_cpu
 run_fom_gpu
 run_rom
-*.gif
-*.png
+
 papers/
 
 verification/
