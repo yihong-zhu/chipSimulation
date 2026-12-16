@@ -180,9 +180,13 @@ protected:
   void _solveLS_P(const ColVectorType &b);
 
   /** Updates the gradient \c _w using the current partial solution \c _x. */
-  void _updateGradient(const ColVectorType& res) {
+  /** A virtual function so overridable */
+  virtual void _updateGradient(const ColVectorType& res) {
     // w <- A^T (b-Ax) = A^T r
-    _w = _A.transpose() * res;
+    #pragma omp parallel for
+    for(Index e=0; e<_A.cols(); e++){
+        _w(e) = _A.col(e).dot(res);
+    }
 #ifdef EIGEN3_NNLS_DEBUG
     std::cerr << "NNLS(): Gradient at (" << _x.transpose()
               << ") = (" << _w.transpose() << ")" << std::endl;
@@ -314,7 +318,15 @@ bool NNLS<MatrixType>::solve(const ColVectorType &b, Heuristic heuristic)
   while (true)
   {
     //precompute res = b-Ax
-    ColVectorType res = b - _A * _x;
+    ColVectorType res = b;
+    const IndicesType& idxs = _P.indices();
+    #pragma omp parallel for
+    for(Index row=0; row<_A.rows(); row++){
+      for(Index i=0; i<_Np; i++){
+        Index idx = idxs(i);
+        res(row) -= _A(row, idx) * _x(idx);
+      }
+    }
 
     // Update gradient _w
     _updateGradient(res);

@@ -2,6 +2,9 @@
 #include "nnls.h"
 #include "ecsw.h"
 #include "hrom.h"
+#include "ecsw_gpu.h"
+#include "params.h"
+#include <chrono>
 
 Eigen::MatrixXd buildTrainingMatrix(const ReducedMesh& rmFull, const Eigen::MatrixXd& V, const Eigen::MatrixXd& Q){
     /*
@@ -29,7 +32,7 @@ Eigen::MatrixXd buildTrainingMatrix(const ReducedMesh& rmFull, const Eigen::Matr
     return C;
 }
 
-Eigen::VectorXd trainECSW(const Eigen::MatrixXd& C, double tol){
+Eigen::VectorXd trainECSW(const Eigen::MatrixXd& C){
     /*
     Train ECSW weights xi by solving the non-negative least squares problem:
         min_xi ||C xi - d||_2^2 s.t. xi >= 0
@@ -37,7 +40,6 @@ Eigen::VectorXd trainECSW(const Eigen::MatrixXd& C, double tol){
 
     Inputs:
         C (Eigen::MatrixXd): training matrix (r*Ns x Ne).
-        tol (double): tolerance for convergence, stop when \|C xi - d\| <= tol * \|d\|_2.
 
     Outputs:
         Eigen::VectorXd: ECSW weights xi (Ne).
@@ -46,9 +48,17 @@ Eigen::VectorXd trainECSW(const Eigen::MatrixXd& C, double tol){
     Eigen::VectorXd d = C * Eigen::VectorXd::Ones(Ne); // Galerkin reduced residuals at training snapshots
 
     // Solve non-negative least squares problem using Eigen's NNLS solver
-    Eigen::NNLS<Eigen::MatrixXd> nnls(C, -1, 0.0, tol);
-    nnls.solve(d);
-    Eigen::VectorXd xi = nnls.x();
+    Eigen::VectorXd xi;
+    if(useGPU){
+        xi = solveNNLSGPU(C, d);
+    }else{
+        Eigen::NNLS<Eigen::MatrixXd> nnls(C, -1, 0.0, ecsw_tol);
+        auto start_time = std::chrono::high_resolution_clock::now();
+        nnls.solve(d);
+        auto end_time = std::chrono::high_resolution_clock::now();
+        std::cout << "CPU ECSW NNLS training time: " << std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time).count() << " ms\n";
+        xi = nnls.x();
+    }
 
     return xi;
 }

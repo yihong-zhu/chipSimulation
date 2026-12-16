@@ -18,8 +18,6 @@
 int main(){
     printParams();
     
-    int maxSteps = 38573; // maximum number of time steps
-
     double rx = dt / (dx * dx);
     double ry = dt / (dy * dy);
 
@@ -88,7 +86,7 @@ int main(){
                 char name[64]; std::snprintf(name, sizeof(name), "data/FOM/snapshot_%07d.bin", n+1);
                 saveSnapshot(h_u, size, name);
                 times << n+1 << " " << (n+1) * dt << "\n";
-                nextSave *= 1.05;
+                nextSave *= saveRatio;
             }
         }
 

@@ -4,6 +4,7 @@
 #include <Eigen/SVD>
 #include "pod.h"
 #include "pod_gpu.h"
+#include "params.h"
 
 static void SVDTruncation(Eigen::MatrixXd& U, Eigen::VectorXd& sigma, double threshold){
     // SVD truncation
@@ -18,14 +19,13 @@ static void SVDTruncation(Eigen::MatrixXd& U, Eigen::VectorXd& sigma, double thr
     sigma.conservativeResize(r);
 }
 
-void POD(const Eigen::MatrixXd& S, const Eigen::VectorXd& uref, Eigen::MatrixXd& U, Eigen::VectorXd& sigma, double threshold, bool useGPU) {
+void POD(const Eigen::MatrixXd& S, const Eigen::VectorXd& uref, Eigen::MatrixXd& U, Eigen::VectorXd& sigma, double threshold) {
     /*
     Compute the POD of snapshot S. 
     Input:
         S: snapshot matrix (N x m)
         uref: reference vector (N x 1)
         threshold: energy threshold for truncation
-        useGPU: whether to use GPU for computation
     Output:
         U: POD basis matrix (N x r)
         sigma: singular values (r x 1)

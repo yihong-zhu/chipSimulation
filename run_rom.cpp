@@ -10,14 +10,16 @@
 #include "ecsw.h"
 #include "hrom_gpu.h"
 
-void runPOD(const Eigen::MatrixXd& S, double threshold, Eigen::MatrixXd& V, Eigen::VectorXd& uref, bool useGPU) {
+#define SAVESNAPSHOT true
+
+void runPOD(const Eigen::MatrixXd& S, double threshold, Eigen::MatrixXd& V, Eigen::VectorXd& uref) {
     // build reference vector uref
     uref = S.rowwise().mean();
 
     auto start_time = std::chrono::high_resolution_clock::now();
     // Compute POD basis matrix V
     Eigen::VectorXd sigma; // Singular values
-    POD(S, uref, V, sigma, threshold, useGPU);
+    POD(S, uref, V, sigma, threshold);
 
     auto end_time = std::chrono::high_resolution_clock::now();
     auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time);
@@ -30,7 +32,6 @@ void runPOD(const Eigen::MatrixXd& S, double threshold, Eigen::MatrixXd& V, Eige
 }
 
 int main() {
-    bool useGPU = true; // Set to true to use GPU, false for CPU
     std::cout << "Eigen threads: " << Eigen::nbThreads() << "\n";
     std::cout << "Using " << (useGPU ? "GPU" : "CPU") << " for POD computation." << std::endl;
     std::string outputDir = useGPU ? "data/ROM/GPU/" : "data/ROM/CPU/";
@@ -41,7 +42,7 @@ int main() {
     // build snapshot matrix S
     std::string timesFile = "data/FOM/snapshot_times.txt";
     Eigen::MatrixXd S = buildSnapshotMatrix(timesFile);
-    runPOD(S, 1-1e-7, V, uref, useGPU);
+    runPOD(S, 1-1e-7, V, uref);
 
     // Training of ECSW weights using NNLS
     Eigen::VectorXd xi;
@@ -49,9 +50,10 @@ int main() {
         Eigen::MatrixXd Q = V.transpose() * (S.colwise() - uref);
         ReducedMesh rmFull = buildReducedMesh(V, uref, Eigen::VectorXd::Ones(V.rows()));
         Eigen::MatrixXd C = buildTrainingMatrix(rmFull, V, Q);
-        xi = trainECSW(C, ecsw_tol);
 
         std::cout << "ECSW reltol: " << ecsw_tol << std::endl;
+        xi = trainECSW(C);
+
         std::cout << "ECSW training completed." << std::endl;
         Eigen::VectorXd d = C * Eigen::VectorXd::Ones(V.rows());
         std::cout << "|C xi - d|/|d|: " << (C*xi - d).norm() / d.norm() << std::endl;
@@ -69,13 +71,13 @@ int main() {
     Eigen::VectorXd u0_recon = uref + V * q; // initial full solution
 
     std::ofstream times;
-    times.open(outputDir + "snapshot_times.txt");
-    saveSnapshot(u0_recon.data(), u0_recon.size(), outputDir + "snapshot_0000000.bin");
-    times << 0 << " " << 0.0 << "\n";
+    if(SAVESNAPSHOT){
+        times.open(outputDir + "snapshot_times.txt");
+        saveSnapshot(u0_recon.data(), u0_recon.size(), outputDir + "snapshot_0000000.bin");
+        times << 0 << " " << 0.0 << "\n";
+    }
 
     double nextSave = 1.0;
-    int maxSteps = 38573; // maximum number of time steps
-
     if(useGPU){
         ReducedMeshGPU rmGPU = uploadReducedMesh(rm);
         double* d_q;
@@ -85,17 +87,22 @@ int main() {
         CHECK_CUDA(cudaMemcpy(d_q, q.data(), q.size() * sizeof(double), cudaMemcpyHostToDevice));
 
         Eigen::VectorXd q_gpu = Eigen::VectorXd::Zero(q.size());
+        auto start_time = std::chrono::high_resolution_clock::now();
         for(int step = 0; step < maxSteps; step++){
             hromStepGPU(rmGPU, d_q, dt); // 1 step on GPU
-            if(step+1 >= nextSave || step == maxSteps - 1){
-                CHECK_CUDA(cudaMemcpy(q_gpu.data(), d_q, q.size() * sizeof(double), cudaMemcpyDeviceToHost));
-                char name[64]; std::snprintf(name, sizeof(name), "%ssnapshot_%07d.bin", outputDir.c_str(), step+1);
-                Eigen::VectorXd u = uref + V * q_gpu; // reconstruct full solution from reduced coordinates
-                saveSnapshot(u.data(), u.size(), name);
-                times << step+1 << " " << (step+1) * dt << "\n";
-                nextSave *= 1.05;
+            if(SAVESNAPSHOT){
+                if(step+1 >= nextSave || step == maxSteps - 1){
+                    CHECK_CUDA(cudaMemcpy(q_gpu.data(), d_q, q.size() * sizeof(double), cudaMemcpyDeviceToHost));
+                    char name[64]; std::snprintf(name, sizeof(name), "%ssnapshot_%07d.bin", outputDir.c_str(), step+1);
+                    Eigen::VectorXd u = uref + V * q_gpu; // reconstruct full solution from reduced coordinates
+                    saveSnapshot(u.data(), u.size(), name);
+                    times << step+1 << " " << (step+1) * dt << "\n";
+                    nextSave *= saveRatio;
+                }
             }
         }
+        auto end_time = std::chrono::high_resolution_clock::now();
+        std::cout << "GPU ROM total time stepping time: " << std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time).count() << " ms\n";
 
         // Free GPU memory
         CHECK_CUDA(cudaFree(d_q));
@@ -105,17 +112,21 @@ int main() {
     }
 
     // CPU branch for time stepping
+    auto start_time = std::chrono::high_resolution_clock::now();
     for(int step = 0; step < maxSteps; step++){
         hromStep(rm, q);
-        
-        if(step+1 >= nextSave || step == maxSteps - 1){
-            char name[64]; std::snprintf(name, sizeof(name), "%ssnapshot_%07d.bin", outputDir.c_str(), step+1);
-            Eigen::VectorXd u = uref + V * q; // reconstruct full solution from reduced coordinates
-            saveSnapshot(u.data(), u.size(), name);
-            times << step+1 << " " << (step+1) * dt << "\n";
-            nextSave *= 1.05;
+        if(SAVESNAPSHOT){
+            if(step+1 >= nextSave || step == maxSteps - 1){
+                char name[64]; std::snprintf(name, sizeof(name), "%ssnapshot_%07d.bin", outputDir.c_str(), step+1);
+                Eigen::VectorXd u = uref + V * q; // reconstruct full solution from reduced coordinates
+                saveSnapshot(u.data(), u.size(), name);
+                times << step+1 << " " << (step+1) * dt << "\n";
+                nextSave *= saveRatio;
+            }
         }
     }
+    auto end_time = std::chrono::high_resolution_clock::now();
+    std::cout << "CPU ROM total time stepping time: " << std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time).count() << " ms\n";
 
     return 0;
 }

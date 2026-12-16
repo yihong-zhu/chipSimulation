@@ -18,3 +18,11 @@
         exit(EXIT_FAILURE); \
     } \
 }
+
+#define CHECK_CUBLAS(call) { \
+    cublasStatus_t st = call; \
+    if (st != CUBLAS_STATUS_SUCCESS) { \
+        fprintf(stderr, "cuBLAS error %d in %s:%d\n", st, __FILE__, __LINE__); \
+        exit(EXIT_FAILURE); \
+    } \
+}
