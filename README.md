@@ -1,5 +1,6 @@
-# 2D Finite Difference Heat Equation Solver
-This project implements a 2D finite difference solver for the heat equation using both CPU and GPU. The solver uses forward Euler in time and central difference in space.
+# 2D Finite Volume Nonlinear Heat Equation Solver and ROM
+This project implements a 2D finite volume solver for the heat equation using both CPU and GPU. The solver uses forward Euler in time and central difference in space.
+Hyperreduced ROM is implemented using ECSW on both CPU and GPU.
 
 ![FOM temperature field](scripts/heat.gif)
 
