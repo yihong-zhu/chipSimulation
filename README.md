@@ -120,21 +120,21 @@ where $e$ indexes cell $(i,j)$ and $V_e \in \mathbb{R}^{1\times r}$ is the corre
 
 $$V^\top R(u) \approx \sum_{e\in\tilde{E}} \xi_e\, V_e^\top R_e(u), \qquad \xi_e > 0$$
 
-Each column of $V$ can be read as a virtual temperature perturbation, so each entry of $V^\top R$ is an energy-like quantity. The weights make up for the energy contributed by the cells that were dropped. Because the weights are positive, every retained cell still contributes with the right sign. This is what allows ECSW to preserve the structure and stability of the underlying discretization.
+In structural mechanics, where ECSW was introduced, each entry of $V^\top R$ is the virtual work of the internal forces along one basis vector, a sum of element contributions. Here the analogous quantity is the projection of each cell's residual onto the basis vectors. ECSW approximates this cell-by-cell sum with a sparse set of positive weights, much like a quadrature rule, so every retained cell contributes with the same sign as in the full sum.
 
 #### Offline training
 The weights are trained on $n_s$ snapshots $q^{(k)} = V^\top(u^{(k)} - u_\mathrm{ref})$ taken from the FOM. For each cell and snapshot, compute the contribution
 
 $$c_e^{(k)} = V_e^\top R_e\left(u_\mathrm{ref} + Vq^{(k)}\right) \in \mathbb{R}^{r}$$
 
-and stack these contributions into a matrix $C \in \mathbb{R}^{r n_s \times N}$. Column $e$ of $C$ holds all snapshots for cell $e$. The exact projection corresponds to setting every weight to 1, which gives the target $b = C\mathbf{1}$. The weights then solve
+and stack these contributions into a matrix $C \in \mathbb{R}^{r n_s \times N}$. Column $e$ of $C$ holds all snapshots for cell $e$. The exact projection corresponds to setting every weight to 1, which gives the target $d = C\mathbf{1}$. The weights then solve
 
-$$\min_{\xi}\ \lVert\xi\rVert_0 \quad \text{s.t.} \quad \lVert C\xi - b\rVert_2 \le \varepsilon\,\lVert b\rVert_2, \qquad \xi \ge 0$$
+$$\min_{\xi}\ \lVert\xi\rVert_0 \quad \text{s.t.} \quad \lVert C\xi - d\rVert_2 \le \varepsilon\,\lVert d\rVert_2, \qquad \xi \ge 0$$
 
 This problem is NP-hard. In practice it is solved approximately with a sparse non-negative least-squares (NNLS) solver: a Lawson–Hanson active-set method that adds cells greedily and stops as soon as the tolerance $\varepsilon$ is met.
 
 The NNLS solver is adapted from [eigen3-nnls](https://github.com/hmatuschek/eigen3-nnls/blob/master/src/nnls.h) and called from `trainECSW()` in `src/ecsw.cpp`.
-It is modified to stop once $\lVert C\xi - b\rVert_2 \le \varepsilon \lVert b\rVert_2$ is reached, and to evaluate the gradient as $C^\top(b - C\xi)$ with two matrix-vector products instead of forming $C^\top C$ ($N\times N$), so the storage is a single copy of $C$.
+It is modified to stop once $\lVert C\xi - d\rVert_2 \le \varepsilon \lVert d\rVert_2$ is reached, and to evaluate the gradient as $C^\top(d - C\xi)$ with two matrix-vector products instead of forming $C^\top C$ ($N\times N$), so the storage is a single copy of $C$.
 
 #### Online evaluation
 To evaluate $R_e$ at a sampled cell, we also need its four neighbors, because the face diffusivities $\alpha_{i\pm\frac12,j}$ and $\alpha_{i,j\pm\frac12}$ depend on them. The *reduced mesh* is therefore the set of sampled cells plus their stencil neighbors. Let $V_s$ and $u_{\mathrm{ref},s}$ be the rows of $V$ and $u_\mathrm{ref}$ on this reduced mesh. Each time step then consists of three operations:
@@ -280,7 +280,7 @@ The cumulative energy of the singular values determines the basis size $r$ (dash
 | ECSW training matrix $C$ ($r m \times N$)                       | 5.53 GB              |
 | Sampled cells $\lvert\tilde{E}\rvert$ (level 0)                 | 41                   |
 | Reduced mesh, sampled cells + stencil neighbors (level 1)       | 199 of 400,000       |
-| ECSW residual $\lVert C\xi - b\rVert_2 / \lVert b\rVert_2$      | $6.45 \times 10^{-5}$  |
+| ECSW residual $\lVert C\xi - d\rVert_2 / \lVert d\rVert_2$      | $6.45 \times 10^{-5}$  |
 
 The CPU and GPU training give the same reduced mesh size and ECSW residual.
 
