@@ -8,6 +8,7 @@
 #include "hrom.h"
 #include "fom_cpu.h"
 #include "ecsw.h"
+#include "hrom_gpu.h"
 
 void runPOD(const Eigen::MatrixXd& S, double threshold, Eigen::MatrixXd& V, Eigen::VectorXd& uref, bool useGPU) {
     // build reference vector uref
@@ -32,6 +33,7 @@ int main() {
     bool useGPU = true; // Set to true to use GPU, false for CPU
     std::cout << "Eigen threads: " << Eigen::nbThreads() << "\n";
     std::cout << "Using " << (useGPU ? "GPU" : "CPU") << " for POD computation." << std::endl;
+    std::string outputDir = useGPU ? "data/ROM/GPU/" : "data/ROM/CPU/";
     
     Eigen::MatrixXd V; // POD basis matrix
     Eigen::VectorXd uref; // Reference vector
@@ -55,7 +57,7 @@ int main() {
         std::cout << "|C xi - d|/|d|: " << (C*xi - d).norm() / d.norm() << std::endl;
     }
     ReducedMesh rm = buildReducedMesh(V, uref, xi);
-    saveReducedMesh(rm, xi, "data/ROM/reduced_mesh.bin");
+    saveReducedMesh(rm, xi, outputDir + "reduced_mesh.bin");
     std::cout << "reduced mesh size (level 0): " << rm.nSample << std::endl;
     std::cout << "reduced mesh size (level 1): " << rm.sampledCells_neighbors.size() << std::endl;
 
@@ -67,17 +69,47 @@ int main() {
     Eigen::VectorXd u0_recon = uref + V * q; // initial full solution
 
     std::ofstream times;
-    times.open("data/ROM/snapshot_times.txt");
-    saveSnapshot(u0_recon.data(), u0_recon.size(), "data/ROM/snapshot_0000000.bin");
+    times.open(outputDir + "snapshot_times.txt");
+    saveSnapshot(u0_recon.data(), u0_recon.size(), outputDir + "snapshot_0000000.bin");
     times << 0 << " " << 0.0 << "\n";
 
     double nextSave = 1.0;
     int maxSteps = 38573; // maximum number of time steps
+
+    if(useGPU){
+        ReducedMeshGPU rmGPU = uploadReducedMesh(rm);
+        double* d_q;
+
+        // copy the initial reduced coordinates q to the GPU
+        CHECK_CUDA(cudaMalloc(&d_q, q.size() * sizeof(double)));
+        CHECK_CUDA(cudaMemcpy(d_q, q.data(), q.size() * sizeof(double), cudaMemcpyHostToDevice));
+
+        Eigen::VectorXd q_gpu = Eigen::VectorXd::Zero(q.size());
+        for(int step = 0; step < maxSteps; step++){
+            hromStepGPU(rmGPU, d_q, dt); // 1 step on GPU
+            if(step+1 >= nextSave || step == maxSteps - 1){
+                CHECK_CUDA(cudaMemcpy(q_gpu.data(), d_q, q.size() * sizeof(double), cudaMemcpyDeviceToHost));
+                char name[64]; std::snprintf(name, sizeof(name), "%ssnapshot_%07d.bin", outputDir.c_str(), step+1);
+                Eigen::VectorXd u = uref + V * q_gpu; // reconstruct full solution from reduced coordinates
+                saveSnapshot(u.data(), u.size(), name);
+                times << step+1 << " " << (step+1) * dt << "\n";
+                nextSave *= 1.05;
+            }
+        }
+
+        // Free GPU memory
+        CHECK_CUDA(cudaFree(d_q));
+        freeReducedMeshGPU(rmGPU);
+
+        return 0; // terminate the program after GPU execution
+    }
+
+    // CPU branch for time stepping
     for(int step = 0; step < maxSteps; step++){
         hromStep(rm, q);
         
         if(step+1 >= nextSave || step == maxSteps - 1){
-            char name[64]; std::snprintf(name, sizeof(name), "data/ROM/snapshot_%07d.bin", step+1);
+            char name[64]; std::snprintf(name, sizeof(name), "%ssnapshot_%07d.bin", outputDir.c_str(), step+1);
             Eigen::VectorXd u = uref + V * q; // reconstruct full solution from reduced coordinates
             saveSnapshot(u.data(), u.size(), name);
             times << step+1 << " " << (step+1) * dt << "\n";
