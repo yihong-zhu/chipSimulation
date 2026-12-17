@@ -64,8 +64,8 @@ int main(){
 
     std::ofstream times;
     if(SAVESNAPSHOT){
-        times.open("data/FOM/snapshot_times.txt");
-        saveSnapshot(h_u, size, "data/FOM/snapshot_0000000.bin");
+        times.open(FOM_dir + std::string("snapshot_times.txt"));
+        saveSnapshot(h_u, size, FOM_dir + std::string("snapshot_0000000.bin"));
         times << 0 << " " << 0.0 << "\n";
     }
 
@@ -84,7 +84,7 @@ int main(){
         if(SAVESNAPSHOT){
             if(n+1 >= nextSave || n == maxSteps - 1){
                 CHECK_CUDA(cudaMemcpy(h_u, d_u, bytes, cudaMemcpyDeviceToHost));
-                char name[64]; std::snprintf(name, sizeof(name), "data/FOM/snapshot_%07d.bin", n+1);
+                char name[64]; std::snprintf(name, sizeof(name), FOM_dir + std::string("snapshot_%07d.bin"), n+1);
                 saveSnapshot(h_u, size, name);
                 times << n+1 << " " << (n+1) * dt << "\n";
                 nextSave *= saveRatio;

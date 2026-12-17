@@ -8,3 +8,5 @@ papers/
 verification/
 
 build/
+
+compile.sh

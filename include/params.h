@@ -1,5 +1,6 @@
 #pragma once
 #include <cmath>
+#include <string>
 #include <iostream>
 
 // This file contains the physical parameters used in the simulation
@@ -19,6 +20,9 @@ const double dt = 0.8 * 1/(2*alpha300) * std::pow(1/dx/dx + 1/dy/dy, -1); // tim
 constexpr double sigma = 0.1 * H; // standard deviation of the Gaussian distribution
 
 inline bool useGPU = false; // whether to use GPU for ECSW training and ROM time stepping, default is false (CPU only)
+
+const std::string FOM_dir = "data/FOM/"; // directory to save FOM
+const std::string ROM_dir = "data/ROM/"; // directory to save ROM
 
 // ECSW parameters
 constexpr double ecsw_tol = 1e-4; // tolerance for ECSW training
